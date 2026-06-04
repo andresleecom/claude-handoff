@@ -13,7 +13,9 @@ It distills every session into a readable `HANDOFF.md` — decisions, **dead end
 
 </div>
 
-<!-- TODO: demo GIF (15s): work → close → resume → "ah, I remember where we were" -->
+<p align="center">
+  <img src="assets/demo.gif" alt="claude-handoff demo: work and hit dead ends, close, then resume the next day with the decisions and dead ends remembered" width="760">
+</p>
 
 ---
 
