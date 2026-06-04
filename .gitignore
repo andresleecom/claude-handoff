@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+*.log
+
+# claude-handoff dogfooding its own output / local settings
+.claude/HANDOFF.md
+.claude/settings.local.json

@@ -1,0 +1,24 @@
+{
+  "name": "claude-handoff",
+  "version": "0.1.0",
+  "description": "Distills decisions, dead-ends, and next steps into a HANDOFF.md when a session ends, and re-injects it on resume. Fixes cross-session amnesia.",
+  "author": {
+    "name": "Andres Lee",
+    "email": "hola@andreslee.com"
+  },
+  "homepage": "https://github.com/andresleecom/claude-handoff",
+  "repository": "https://github.com/andresleecom/claude-handoff",
+  "license": "MIT",
+  "keywords": [
+    "memory",
+    "handoff",
+    "context",
+    "session",
+    "resume",
+    "hooks",
+    "dead-ends"
+  ],
+  "hooks": "./hooks/hooks.json",
+  "commands": "./commands",
+  "skills": "./skills"
+}

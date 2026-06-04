@@ -1,0 +1,16 @@
+{
+  "name": "claude-handoff",
+  "owner": {
+    "name": "Andres Lee",
+    "email": "hola@andreslee.com"
+  },
+  "plugins": [
+    {
+      "name": "claude-handoff",
+      "source": "./",
+      "description": "Distills decisions, dead-ends, and next steps into HANDOFF.md on session end; re-injects on resume.",
+      "category": "productivity",
+      "homepage": "https://github.com/andresleecom/claude-handoff"
+    }
+  ]
+}
