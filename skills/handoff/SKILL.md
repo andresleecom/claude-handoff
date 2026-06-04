@@ -1,14 +1,14 @@
 ---
 name: handoff
-description: Mantén .claude/HANDOFF.md al día cuando una sesión de trabajo se está cerrando, antes de /clear o de una compactación, o cuando el usuario diga que continuará más tarde. Evita la amnesia entre sesiones registrando decisiones, callejones sin salida y próximos pasos.
+description: Keep .claude/HANDOFF.md current when a working session is wrapping up, before /clear or a compaction, or when the user says they will continue later. Prevents cross-session amnesia by recording decisions, dead ends, and next steps.
 ---
 
-# Handoff de sesión
+# Session handoff
 
-Cuando la sesión se acerca a su fin o el contexto está por perderse —el usuario se despide, dice "seguimos mañana", pide `/clear`, o se aproxima una compactación— ofrece actualizar el handoff, o hazlo si el usuario lo confirma.
+When a session is nearing its end or context is about to be lost — the user says goodbye, says "let's continue tomorrow", asks for `/clear`, or a compaction is approaching — offer to update the handoff, or do it if the user confirms.
 
-El handoff vive en `.claude/HANDOFF.md` y el plugin lo **reinyecta automáticamente** al reanudar. Para escribirlo, sigue el procedimiento del comando `/handoff` (misma plantilla y reglas).
+The handoff lives at `.claude/HANDOFF.md` and the plugin **re-injects it automatically** on resume. To write it, follow the procedure of the `/handoff` command (same template and rules).
 
-Da prioridad a los **callejones sin salida** ("esto ya se intentó y falló, no lo repitas"): es lo que más acelera retomar el trabajo y el principal valor de este handoff frente a un resumen genérico.
+Prioritize the **dead ends** ("this was already tried and failed, do not repeat it"): that is what most speeds up resuming work, and the main value of this handoff over a generic summary.
 
-No añadas ninguna firma ni atribución al archivo generado.
+Never write real credentials, keys, or tokens into the file, and do not add any signature or attribution to the generated file.

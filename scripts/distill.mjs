@@ -2,50 +2,96 @@
 // Detached background worker: read the transcript, distill it into HANDOFF.md
 // via a cheap headless `claude -p --bare` call. Runs only as the safety net.
 // Everything is best-effort and silent (it has no terminal).
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  existsSync,
+  statSync,
+  openSync,
+  readSync,
+  closeSync,
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  appendFileSync,
+} from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
-import { gitInfo, ensureGitignore } from './lib.mjs';
+import { tmpdir } from 'node:os';
+import { gitInfo, ensureGitignore, redactSecrets } from './lib.mjs';
 
-const MODEL = process.env.CLAUDE_HANDOFF_MODEL || 'claude-haiku-4-5-20251001';
-const MAX_DIGEST = 8 * 1024 * 1024; // stay well under the 10MB stdin cap
+const DEFAULT_MODEL = 'claude-haiku-4-5-20251001';
+// Strict whitelist for the only non-constant value that reaches the child
+// process argv. This is the security boundary that keeps the spawn call
+// injection-proof even with shell:true (see the spawnSync comment below).
+const MODEL_RE = /^[A-Za-z0-9._-]+$/;
+const MODEL = MODEL_RE.test(process.env.CLAUDE_HANDOFF_MODEL || '')
+  ? process.env.CLAUDE_HANDOFF_MODEL
+  : DEFAULT_MODEL;
 
-const SYSTEM = `Eres un analista de sesiones de Claude Code. A partir del registro de la sesión que recibes, produce el contenido de un archivo HANDOFF.md en español, conciso y 100% legible por humanos, para que la próxima sesión retome sin amnesia.
+const MAX_DIGEST = 8 * 1024 * 1024; // keep the prompt well under the 10MB stdin cap
+const MAX_TRANSCRIPT = 64 * 1024 * 1024; // never load more than this into memory
+const SPAWN_TIMEOUT = 120 * 1000; // kill a hung `claude -p` after 2 minutes
 
-Usa EXACTAMENTE estas secciones, en este orden, omitiendo una solo si de verdad no hay nada que poner:
+const SYSTEM = `You are a Claude Code session analyst. From the session log you receive, produce the contents of a HANDOFF.md file so the next session can resume without amnesia. Write it in the same language the session was primarily conducted in (default to English). Keep it concise and 100% human-readable.
 
-# 🤝 Handoff — <proyecto>
-_Última actualización: <fecha y hora> · Rama: <branch>_
+Use EXACTLY these sections, in this order, omitting one only if there is genuinely nothing to put there:
 
-## 📝 Resumen
-(2-4 frases: en qué se estaba trabajando y estado general)
+# 🤝 Handoff — <project>
+_Last updated: <date and time> · Branch: <branch>_
 
-## ✅ Decisiones tomadas
-- <decisión> — <por qué>
+## 📝 Summary
+(2-4 sentences: what was being worked on and the overall state)
 
-## ⛔ Callejones sin salida (no repetir)
-- <lo que se intentó> → <por qué falló o se descartó>
+## ✅ Decisions made
+- <decision> — <why>
 
-## 🔜 Próximos pasos
-- [ ] <acción concreta>
+## ⛔ Dead ends (do not repeat)
+- <what was tried> → <why it failed or was abandoned>
 
-## 📂 Archivos relevantes
-- \`ruta\` — <qué cambió / por qué importa>
+## 🔜 Next steps
+- [ ] <concrete action>
 
-## 🌳 Estado de git
-(usa el bloque de git que se te entrega, cópialo tal cual)
+## 📂 Relevant files
+- \`path\` — <what changed / why it matters>
 
-## ▶️ Cómo retomar
-<comandos para arrancar, contexto de entorno, qué leer primero>
+## 🌳 Git state
+(use the git block you are given, copy it as-is)
 
-Reglas:
-- Da prioridad y detalle a los callejones sin salida: es lo más valioso para no repetir trabajo.
-- Sé específico y breve; nada de relleno.
-- Devuelve SOLO el markdown del HANDOFF, sin texto adicional ni explicaciones.
-- No incluyas ninguna firma, atribución ni mención de la herramienta que lo generó.`;
+## ▶️ How to resume
+<commands to start, environment context, what to read first>
+
+Rules:
+- Prioritize and detail the dead ends: they are the most valuable part for avoiding repeated work.
+- Be specific and brief; no filler.
+- Return ONLY the HANDOFF markdown, with no extra text or explanation.
+- Never include real credentials, API keys, passwords, or tokens; use a placeholder like [REDACTED] instead.
+- Do not include any signature, attribution, or mention of the tool that generated it.`;
+
+function debugLog(message) {
+  try {
+    const dir = process.env.CLAUDE_PLUGIN_DATA || tmpdir();
+    appendFileSync(join(dir, 'claude-handoff-debug.log'), `[${new Date().toISOString()}] ${message}\n`);
+  } catch {
+    /* noop */
+  }
+}
+
+// Read the whole transcript, but only the tail of pathologically large files,
+// to bound memory in this background process.
+function readTranscript(path) {
+  const size = statSync(path).size;
+  if (size <= MAX_TRANSCRIPT) return readFileSync(path, 'utf8');
+  const fd = openSync(path, 'r');
+  try {
+    const buf = Buffer.alloc(MAX_TRANSCRIPT);
+    const bytes = readSync(fd, buf, 0, MAX_TRANSCRIPT, size - MAX_TRANSCRIPT);
+    return buf.toString('utf8', 0, bytes);
+  } finally {
+    closeSync(fd);
+  }
+}
 
 function buildDigest(transcriptPath) {
-  const lines = readFileSync(transcriptPath, 'utf8').split(/\r?\n/);
+  const lines = readTranscript(transcriptPath).split(/\r?\n/);
   const out = [];
   for (const line of lines) {
     if (!line.trim()) continue;
@@ -68,24 +114,21 @@ function buildDigest(transcriptPath) {
         } else if (block.type === 'tool_use' && block.name) {
           out.push(`${role} [tool: ${block.name}]`);
         }
-        // intentionally skip tool_result / thinking / large outputs to stay cheap
+        // intentionally skip tool_result / thinking / large outputs:
+        // keeps the call cheap AND avoids ingesting API responses/file dumps
       }
     }
   }
   let digest = out.join('\n');
   if (digest.length > MAX_DIGEST) digest = digest.slice(-MAX_DIGEST); // keep most recent
-  return digest;
+  return redactSecrets(digest);
 }
 
 function gitMarkdown(info) {
-  if (!info) return '_No es un repositorio git._';
-  const parts = [`- Rama: \`${info.branch}\``];
-  if (info.commits) parts.push(`- Últimos commits:\n\`\`\`\n${info.commits}\n\`\`\``);
-  parts.push(
-    info.dirty
-      ? `- Sin commitear:\n\`\`\`\n${info.dirty}\n\`\`\``
-      : '- Sin commitear: (árbol limpio)',
-  );
+  if (!info) return '_Not a git repository._';
+  const parts = [`- Branch: \`${info.branch}\``];
+  if (info.commits) parts.push(`- Recent commits:\n\`\`\`\n${info.commits}\n\`\`\``);
+  parts.push(info.dirty ? `- Uncommitted:\n\`\`\`\n${info.dirty}\n\`\`\`` : '- Uncommitted: (clean tree)');
   return parts.join('\n');
 }
 
@@ -97,24 +140,31 @@ try {
   const digest = buildDigest(transcript);
   if (!digest.trim()) process.exit(0);
 
-  const gitBlock = gitMarkdown(gitInfo(proj));
+  const gitBlock = redactSecrets(gitMarkdown(gitInfo(proj)));
 
-  // Everything goes through stdin to avoid shell-escaping a huge prompt.
+  // Everything goes through stdin to avoid shell-escaping a large prompt.
   const prompt =
     `${SYSTEM}\n\n====\n\n` +
-    `Bloque de estado de git (para la sección "Estado de git"):\n${gitBlock}\n\n` +
-    `Registro de la sesión:\n${digest}`;
+    `Git status block (for the "Git state" section):\n${gitBlock}\n\n` +
+    `Session log:\n${digest}`;
 
   const res = spawnSync('claude', ['-p', '--bare', '--model', MODEL], {
     input: prompt,
     encoding: 'utf8',
-    shell: true, // resolves `claude` -> claude.cmd/.exe on Windows; args are flag-only/safe
+    // shell:true lets Windows resolve the `claude.cmd`/`.exe` shim on PATH.
+    // It is safe here: the prompt travels via stdin (never parsed by the shell)
+    // and the only non-constant argv entry, MODEL, is whitelisted by MODEL_RE.
+    shell: true,
     maxBuffer: 64 * 1024 * 1024,
+    timeout: SPAWN_TIMEOUT,
   });
 
-  // Only trust stdout on a clean exit. On failure (e.g. "Not logged in")
-  // claude may print an error to stdout — never write that as the handoff.
-  if (res.error || res.status !== 0) process.exit(0);
+  // Only trust stdout on a clean exit. On failure (e.g. "Not logged in",
+  // timeout) claude may print to stdout — never write that as the handoff.
+  if (res.error || res.status !== 0) {
+    debugLog(`distill: claude exit status=${res.status} error=${res.error ? String(res.error) : 'none'}`);
+    process.exit(0);
+  }
 
   const md = (res.stdout || '').trim();
   if (!md) process.exit(0);
@@ -122,17 +172,9 @@ try {
   const file = join(proj, '.claude', 'HANDOFF.md');
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${md}\n`, 'utf8');
-  ensureGitignore(proj);
+  if (!ensureGitignore(proj)) debugLog('distill: could not update .gitignore (handoff may be unignored)');
   process.exit(0);
-} catch {
-  try {
-    const dataDir = process.env.CLAUDE_PLUGIN_DATA;
-    if (dataDir) {
-      const { appendFileSync } = await import('node:fs');
-      appendFileSync(join(dataDir, 'handoff-debug.log'), `[${new Date().toISOString()}] distill failed\n`);
-    }
-  } catch {
-    /* noop */
-  }
+} catch (err) {
+  debugLog(`distill: ${err && err.message ? err.message : 'unknown error'}`);
   process.exit(0);
 }

@@ -1,52 +1,53 @@
 ---
-description: Destila la sesión actual (decisiones, dead-ends, próximos pasos) en .claude/HANDOFF.md para retomar sin amnesia.
+description: Distill the current session (decisions, dead ends, next steps) into .claude/HANDOFF.md so it can be resumed without amnesia.
 ---
 
-Crea o actualiza el handoff de esta sesión para que la próxima sesión (tú u otra persona) pueda retomar sin perder contexto.
+Create or update the handoff for this session so the next session (you or someone else) can resume without losing context.
 
-## Pasos
+## Steps
 
-1. **Reúne el estado de git** (si es un repositorio). Ejecuta:
+1. **Gather git state** (if this is a repository). Run:
    - `git branch --show-current`
    - `git log -5 --oneline`
    - `git status --porcelain`
 
-   Si no es un repositorio git, omite esta parte sin error.
+   If it is not a git repository, skip this part without error.
 
-2. **Escribe `.claude/HANDOFF.md`** (sobrescribiendo el anterior, pero fusionando información útil previa en lugar de perderla) siguiendo EXACTAMENTE esta plantilla. Sé conciso y específico; omite una sección solo si de verdad no hay nada que poner:
+2. **Write `.claude/HANDOFF.md`** (overwriting the previous one, but merging in any still-useful prior information rather than dropping it) using EXACTLY this template. Be concise and specific; omit a section only if there is genuinely nothing to put there:
 
    ```markdown
-   # 🤝 Handoff — <nombre del proyecto>
-   _Última actualización: <fecha y hora actual> · Rama: <branch>_
+   # 🤝 Handoff — <project name>
+   _Last updated: <current date and time> · Branch: <branch>_
 
-   ## 📝 Resumen
-   <2-4 frases: en qué estábamos y estado general>
+   ## 📝 Summary
+   <2-4 sentences: what we were working on and the overall state>
 
-   ## ✅ Decisiones tomadas
-   - <decisión> — <por qué>
+   ## ✅ Decisions made
+   - <decision> — <why>
 
-   ## ⛔ Callejones sin salida (no repetir)
-   - <lo que se intentó> → <por qué falló o se descartó>
+   ## ⛔ Dead ends (do not repeat)
+   - <what was tried> → <why it failed or was abandoned>
 
-   ## 🔜 Próximos pasos
-   - [ ] <acción concreta>
+   ## 🔜 Next steps
+   - [ ] <concrete action>
 
-   ## 📂 Archivos relevantes
-   - `ruta` — <qué cambió / por qué importa>
+   ## 📂 Relevant files
+   - `path` — <what changed / why it matters>
 
-   ## 🌳 Estado de git
-   - Rama: <branch>
-   - Últimos commits: <lista>
-   - Sin commitear: <archivos>
+   ## 🌳 Git state
+   - Branch: <branch>
+   - Recent commits: <list>
+   - Uncommitted: <files>
 
-   ## ▶️ Cómo retomar
-   <comandos para arrancar, contexto de entorno, qué leer primero>
+   ## ▶️ How to resume
+   <commands to start, environment context, what to read first>
    ```
 
-3. **Prioriza los callejones sin salida.** Es la sección más valiosa del handoff: documenta qué se intentó y por qué no funcionó, para que la próxima sesión no repita el mismo trabajo.
+3. **Prioritize the dead ends.** This is the most valuable section of the handoff: document what was tried and why it did not work, so the next session does not repeat the same work.
 
-4. **Asegura la privacidad**: si `.claude/HANDOFF.md` no está en `.gitignore`, añádelo (estas notas son personales y no deberían commitearse por defecto).
+4. **Keep it private**: if `.claude/HANDOFF.md` is not in `.gitignore`, add it (these are personal notes and should not be committed by default).
 
-## Reglas
-- No incluyas ninguna firma, atribución ni mención de la herramienta que generó el archivo.
-- Mantén el handoff breve y accionable: es un punto de partida, no una transcripción.
+## Rules
+- Do not include any signature, attribution, or mention of the tool that generated the file.
+- Never write real credentials, API keys, passwords, or tokens into the file — use a placeholder like `[REDACTED]`.
+- Keep the handoff short and actionable: it is a starting point, not a transcript.

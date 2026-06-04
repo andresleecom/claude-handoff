@@ -2,135 +2,139 @@
 
 # 🤝 claude-handoff
 
-**Tu sesión de Claude Code olvida todo cuando la cierras. Esto lo arregla.**
+**Your Claude Code session forgets everything when you close it. This fixes that.**
 
-Destila cada sesión en un `HANDOFF.md` legible —decisiones, **callejones sin salida** y próximos pasos— y lo reinyecta automáticamente cuando reanudas. Sin amnesia entre sesiones.
+It distills every session into a readable `HANDOFF.md` — decisions, **dead ends**, and next steps — and re-injects it automatically when you resume. No more cross-session amnesia.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-black.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.1.0-blue.svg)
+![Version](https://img.shields.io/badge/version-0.1.1-blue.svg)
 ![Zero dependencies](https://img.shields.io/badge/deps-0-brightgreen.svg)
 ![Cross-platform](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-supported-success.svg)
 
 </div>
 
-<!-- TODO: GIF demo (15s): trabajar → cerrar → reanudar → "ah, ya recuerdo dónde íbamos" -->
+<!-- TODO: demo GIF (15s): work → close → resume → "ah, I remember where we were" -->
 
 ---
 
-## El problema
+## The problem
 
-Cierras Claude Code. Vuelves mañana. La conversación se fue: las decisiones que tomaste, **las tres cosas que ya intentaste y no funcionaron**, lo que faltaba por hacer. Vuelves a explicar todo. O peor: Claude vuelve a recorrer el mismo callejón sin salida que ya descartaste.
+You close Claude Code. You come back tomorrow. The conversation is gone: the decisions you made, **the three things you already tried that didn't work**, what was left to do. You re-explain everything. Or worse: Claude walks back into the same dead end you already ruled out.
 
-`--continue` recarga la conversación entera (y la infla). `/compact` resume de forma agresiva. `CLAUDE.md` hay que mantenerlo a mano. Ninguno captura **por qué algo no funcionó**.
+`--continue` reloads the whole conversation (and bloats it). `/compact` summarizes aggressively. `CLAUDE.md` has to be maintained by hand. None of them capture **why something didn't work**.
 
-## La solución
+## The solution
 
-`claude-handoff` es un plugin puro (hooks + skill + markdown) que hace dos cosas:
+`claude-handoff` is a pure plugin (hooks + skill + markdown) that does two things:
 
-- **Al cerrar** → destila la sesión en `.claude/HANDOFF.md`: resumen, decisiones, **dead-ends**, próximos pasos, estado de git y cómo retomar.
-- **Al reanudar** → reinyecta ese handoff como contexto, automáticamente (también tras una compactación).
+- **On close** → distills the session into `.claude/HANDOFF.md`: summary, decisions, **dead ends**, next steps, git state, and how to resume.
+- **On resume** → re-injects that handoff as context, automatically (including after a compaction).
 
 ```text
-Durante la sesión   ──  /handoff  ──▶  .claude/HANDOFF.md          (modelo vivo, máxima calidad)
-Al cerrar           ──  SessionEnd ─▶  destila en 2.º plano  ──▶   .claude/HANDOFF.md   (red de seguridad)
-Al reanudar/compact ──  SessionStart ─▶  HANDOFF.md  ──▶  contexto restaurado
+During the session  ──  /handoff   ──▶  .claude/HANDOFF.md          (live model, best quality)
+On close            ──  SessionEnd ──▶  distill in background  ──▶  .claude/HANDOFF.md   (safety net)
+On resume/compact   ──  SessionStart ─▶  HANDOFF.md  ──▶  context restored
 ```
 
-## Instalación
+## Install
 
-En Claude Code:
+In Claude Code:
 
 ```text
 /plugin marketplace add andresleecom/claude-handoff
 /plugin install claude-handoff@claude-handoff
 ```
 
-Eso es todo. Cero dependencias, nada que configurar.
+That's it. Zero dependencies, nothing to configure.
 
-## Cómo funciona
+## How it works
 
-| Pieza | Evento | Qué hace |
+| Piece | Event | What it does |
 |------|--------|----------|
-| `inject.mjs` | `SessionStart` (startup/resume/clear/compact) | Lee `.claude/HANDOFF.md` y lo inyecta como contexto. |
-| `/handoff` | manual | El modelo **vivo** (que ya tiene todo en contexto) escribe el mejor handoff posible. |
-| `capture.mjs` → `distill.mjs` | `SessionEnd` | Red de seguridad: si olvidaste `/handoff`, destila el transcript en segundo plano con un modelo barato (Haiku). No bloquea el cierre. |
+| `inject.mjs` | `SessionStart` (startup/resume/clear/compact) | Reads `.claude/HANDOFF.md` and injects it as context. |
+| `/handoff` | manual | The **live** model (which already has everything in context) writes the best possible handoff. |
+| `capture.mjs` → `distill.mjs` | `SessionEnd` | Safety net: if you forgot `/handoff`, it distills the transcript in the background with a cheap model (Haiku). It never blocks the close. |
 
-El handoff vive en `.claude/HANDOFF.md` y se añade a tu `.gitignore` por defecto: son **notas personales**, no ensucian el repo.
+The handoff lives at `.claude/HANDOFF.md` and is added to your `.gitignore` by default: these are **personal notes**, they don't clutter the repo.
 
-## El formato (el diferenciador)
+## The format (the differentiator)
 
-Otros plugins guardan "memoria". `claude-handoff` captura explícitamente lo que **no** debes repetir:
+Other plugins store "memory". `claude-handoff` explicitly captures what you should **not** repeat:
 
 ```markdown
-# 🤝 Handoff — mi-proyecto
-_Última actualización: 2026-06-04 18:20 · Rama: feature/auth_
+# 🤝 Handoff — my-project
+_Last updated: 2026-06-04 18:20 · Branch: feature/auth_
 
-## 📝 Resumen
-Implementando login. El happy path funciona; falta refresh de tokens.
+## 📝 Summary
+Implementing login. The happy path works; token refresh is missing.
 
-## ✅ Decisiones tomadas
-- JWT en cookie httpOnly — por qué: evita exponer el token a JS.
+## ✅ Decisions made
+- JWT in an httpOnly cookie — why: avoids exposing the token to JS.
 
-## ⛔ Callejones sin salida (no repetir)
-- Sesiones con tokens en memoria → se pierden al reiniciar el server. Descartado.
-- Refresh en un interceptor de axios → bucle infinito en el 401. Abandonado.
+## ⛔ Dead ends (do not repeat)
+- In-memory session tokens → lost on server restart. Dropped.
+- Refresh inside an axios interceptor → infinite loop on the 401. Abandoned.
 
-## 🔜 Próximos pasos
-- [ ] Endpoint POST /refresh con rotación de token.
+## 🔜 Next steps
+- [ ] POST /refresh endpoint with token rotation.
 
-## 🌳 Estado de git
-- Rama: `feature/auth`
-- Sin commitear: src/auth/session.ts
+## 🌳 Git state
+- Branch: `feature/auth`
+- Uncommitted: src/auth/session.ts
 
-## ▶️ Cómo retomar
-`npm run dev` y prueba el login en /login. Empieza por src/auth/session.ts.
+## ▶️ How to resume
+`npm run dev` and test login at /login. Start with src/auth/session.ts.
 ```
 
-## vs. otras opciones
+## vs. other options
 
 | | claude-handoff | claude-mem | memory-toolkit | CLAUDE.md |
 |---|:--:|:--:|:--:|:--:|
-| Captura automática al cerrar | ✅ | ✅ | ✅ | ❌ |
-| Reinyección automática al reanudar | ✅ | ✅ | ✅ | parcial |
-| **Tracking de dead-ends** | ✅ | ❌ | ❌ | ❌ |
-| 100% legible por humanos (markdown) | ✅ | ❌ (DB) | ✅ | ✅ |
-| Git-aware (rama/commits/dirty) | ✅ | ❌ | parcial | ❌ |
-| Cero dependencias | ✅ | ❌ | ❌ | — |
-| Cross-platform (incl. Windows nativo) | ✅ | parcial | parcial | ✅ |
+| Automatic capture on close | ✅ | ✅ | ✅ | ❌ |
+| Automatic re-injection on resume | ✅ | ✅ | ✅ | partial |
+| **Dead-end tracking** | ✅ | ❌ | ❌ | ❌ |
+| 100% human-readable (markdown) | ✅ | ❌ (DB) | ✅ | ✅ |
+| Git-aware (branch/commits/dirty) | ✅ | ❌ | partial | ❌ |
+| Zero dependencies | ✅ | ❌ | ❌ | — |
+| Cross-platform (incl. native Windows) | ✅ | partial | partial | ✅ |
 
-## Configuración
+## Configuration
 
-| Variable de entorno | Efecto |
+| Environment variable | Effect |
 |---|---|
-| `CLAUDE_HANDOFF_AUTO=0` | Desactiva la red de seguridad automática (solo `/handoff` manual). |
-| `CLAUDE_HANDOFF_MODEL` | Modelo del destilador en 2.º plano (por defecto `claude-haiku-4-5-20251001`). |
+| `CLAUDE_HANDOFF_AUTO=0` | Disables the automatic safety net (manual `/handoff` only). |
+| `CLAUDE_HANDOFF_MODEL` | Model for the background distiller (default `claude-haiku-4-5-20251001`). |
 
 ## FAQ
 
-**¿Funciona sin conexión?** La reinyección y `/handoff` sí (son locales). La red de seguridad automática al cerrar necesita una llamada al modelo.
+**Does it work offline?** Re-injection and `/handoff` do (they're local). The automatic safety net on close needs a model call.
 
-**¿Cuánto cuesta?** La reinyección y `/handoff` no añaden coste extra. La red de seguridad usa Haiku (barato) y solo cuando no escribiste un handoff fresco. Desactívala con `CLAUDE_HANDOFF_AUTO=0`.
+**How much does it cost?** Re-injection and `/handoff` add no extra cost. The safety net uses Haiku (cheap) and only when you didn't write a fresh handoff. Disable it with `CLAUDE_HANDOFF_AUTO=0`.
 
-**¿Funciona en Windows?** Sí. Los hooks son Node.js puro (no bash/jq), probado en Windows, macOS y Linux.
+**Does it work on Windows?** Yes. The hooks are pure Node.js (no bash/jq), tested on Windows, macOS, and Linux.
 
-**¿Commitea el `HANDOFF.md`?** No por defecto: se añade a `.gitignore` como notas personales. Quítalo de ahí si quieres compartirlo con tu equipo.
+**Does it commit `HANDOFF.md`?** Not by default: it's added to `.gitignore` as personal notes. Remove it from there if you want to share it with your team.
 
-**¿Cómo desactivo la captura automática?** `CLAUDE_HANDOFF_AUTO=0` en tu entorno. La reinyección y `/handoff` seguirán funcionando.
+**How do I disable automatic capture?** Set `CLAUDE_HANDOFF_AUTO=0` in your environment. Re-injection and `/handoff` keep working.
 
-**¿No entra en bucle al llamarse a sí mismo?** No: la destilación usa `claude -p --bare` (sin auto-discovery de plugins) y un guard de entorno anti-recursión.
+**Doesn't it loop by calling itself?** No: the distillation uses `claude -p --bare` (no plugin auto-discovery) plus an anti-recursion environment guard.
+
+## Security
+
+`claude-handoff` runs hooks automatically and spawns a background process, so it takes a few precautions — see [SECURITY.md](SECURITY.md) for the full threat model. In short: the background distiller validates `CLAUDE_HANDOFF_MODEL` against a strict whitelist (no command injection), high-confidence secret patterns are redacted before anything is written or re-injected, the handoff is gitignored by default, and re-injected content is framed as reference data, not instructions. Found something? Open a private security advisory on GitHub.
 
 ## Roadmap
 
-- [ ] Memoria por rama (`.claude/handoff/<branch>.md`).
-- [ ] Presupuesto de tokens / inyección selectiva.
-- [ ] Hook `PreCompact` que refresca el handoff antes de compactar.
-- [ ] Soporte cross-tool (que otros agentes lean el mismo `HANDOFF.md`).
-- [ ] Histórico y búsqueda de handoffs.
+- [ ] Per-branch memory (`.claude/handoff/<branch>.md`).
+- [ ] Token budget / selective injection.
+- [ ] `PreCompact` hook that refreshes the handoff before compaction.
+- [ ] Cross-tool support (other agents reading the same `HANDOFF.md`).
+- [ ] Handoff history and search.
 
-## Contribuir
+## Contributing
 
-Issues y PRs bienvenidos. El plugin es deliberadamente pequeño y sin dependencias; mantengámoslo así.
+Issues and PRs welcome. The plugin is deliberately small and dependency-free; let's keep it that way.
 
-## Licencia
+## License
 
 [MIT](LICENSE) © Andres Lee

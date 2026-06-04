@@ -1,27 +1,27 @@
-<!-- Plantilla canónica de claude-handoff. Referencia para el comando /handoff y el destilador. -->
+<!-- Canonical claude-handoff template. Reference for the /handoff command and the distiller. -->
 
-# 🤝 Handoff — <nombre del proyecto>
-_Última actualización: <fecha y hora> · Rama: <branch>_
+# 🤝 Handoff — <project name>
+_Last updated: <date and time> · Branch: <branch>_
 
-## 📝 Resumen
-<2-4 frases: en qué estábamos y estado general>
+## 📝 Summary
+<2-4 sentences: what we were working on and the overall state>
 
-## ✅ Decisiones tomadas
-- <decisión> — <por qué>
+## ✅ Decisions made
+- <decision> — <why>
 
-## ⛔ Callejones sin salida (no repetir)
-- <lo que se intentó> → <por qué falló o se descartó>
+## ⛔ Dead ends (do not repeat)
+- <what was tried> → <why it failed or was abandoned>
 
-## 🔜 Próximos pasos
-- [ ] <acción concreta>
+## 🔜 Next steps
+- [ ] <concrete action>
 
-## 📂 Archivos relevantes
-- `ruta` — <qué cambió / por qué importa>
+## 📂 Relevant files
+- `path` — <what changed / why it matters>
 
-## 🌳 Estado de git
-- Rama: <branch>
-- Últimos commits: <lista>
-- Sin commitear: <archivos>
+## 🌳 Git state
+- Branch: <branch>
+- Recent commits: <list>
+- Uncommitted: <files>
 
-## ▶️ Cómo retomar
-<comandos para arrancar, contexto de entorno, qué leer primero>
+## ▶️ How to resume
+<commands to start, environment context, what to read first>
