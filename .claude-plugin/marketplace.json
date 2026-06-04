@@ -1,5 +1,6 @@
 {
   "name": "claude-handoff",
+  "description": "Fixes cross-session amnesia in Claude Code by distilling each session into a re-injectable HANDOFF.md.",
   "owner": {
     "name": "Andres Lee",
     "email": "hola@andreslee.com"
