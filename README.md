@@ -10,6 +10,7 @@ It distills every session into a readable `HANDOFF.md` — decisions, **dead end
 ![Version](https://img.shields.io/badge/version-0.1.1-blue.svg)
 ![Zero dependencies](https://img.shields.io/badge/deps-0-brightgreen.svg)
 ![Cross-platform](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-supported-success.svg)
+![Clones](https://img.shields.io/badge/dynamic/json?style=flat-square&label=clones&query=%24.total_clones&url=https%3A%2F%2Fraw.githubusercontent.com%2Fandresleecom%2Fandresleecom%2Fmain%2Ftraffic%2Fclaude-handoff.json)
 
 </div>
 
